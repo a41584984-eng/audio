@@ -83,6 +83,7 @@ function render(){
       btn('مشاركة',async b=>{const url=yt?'https://youtu.be/'+yt:sb?src(a):location.href;
         try{if(navigator.share)await navigator.share({title:a.title,url});else{await navigator.clipboard.writeText(url);b.textContent='تم نسخ الرابط'}}catch{}}));
     const dl=document.createElement('a');dl.className='btn';dl.textContent=isVideo?'تحميل الفيديو':'تحميل';dl.href=sb?src(a)+'?download':a.path;dl.download=a.title;if(!yt)r.append(dl);
+    if(yt){const o=document.createElement('a');o.className='btn solid';o.textContent='فتح في يوتيوب';o.href='https://www.youtube.com/watch?v='+yt;o.target='_blank';o.rel='noopener';r.append(o);const n=document.createElement('small');n.textContent='للمشاهدة بدون إنترنت: اضغط «فتح في يوتيوب»، ثم «تنزيل» تحت الفيديو إن ظهر لك. يُحفظ داخل تطبيق يوتيوب.';n.style.width='100%';r.append(n)}
     if(isVideo)r.append(btn('تحميل صوت فقط',b=>saveAudio(a,b)));
     if(isAdmin)r.append(btn('حذف',async b=>{
       if(b.textContent==='حذف'){b.textContent='اضغط للتأكيد';return}
