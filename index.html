@@ -18,7 +18,7 @@ button,a.btn{background:transparent;color:var(--main);cursor:pointer;text-decora
 input{width:100%;background:var(--card);color:var(--ink);margin-bottom:8px}
 nav{display:flex;gap:8px;margin:10px 0}
 article,section.box{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
-h2{font-size:18px;margin:0 0 4px}small{color:var(--mute)}audio,video{width:100%;margin:10px 0}video{max-height:70vh;background:#000;border-radius:10px}
+h2{font-size:18px;margin:0 0 4px}small{color:var(--mute)}audio,video{width:100%;margin:10px 0}iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;margin:10px 0}video{max-height:70vh;background:#000;border-radius:10px}
 .row{display:flex;flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
 </style></head><body><main>
 <header><h1>أحمد علي</h1><div class="wave" id="wave" aria-hidden="true"></div>
@@ -27,6 +27,7 @@ h2{font-size:18px;margin:0 0 4px}small{color:var(--mute)}audio,video{width:100%;
 <section class="box" id="admin" hidden><h2>نشر مقاطع</h2>
 <input id="title" placeholder="العنوان (اختياري، لمقطع واحد)">
 <input id="files" type="file" accept="audio/*,video/*" multiple>
+<input id="yt" type="url" placeholder="أو الصق رابط يوتيوب لفيديو طويل">
 <button class="solid" id="pub">نشر</button> <small id="msg" role="status"></small></section>
 <input id="q" type="search" placeholder="ابحث عن مقطع">
 <nav><button id="all" class="on">كل المقاطع</button><button id="saved">المحفوظات</button></nav>
@@ -68,9 +69,9 @@ function render(){
   const shown=items.filter(a=>a.title.includes(q)&&(!onlySaved||saved.has(a.id)));
   if(!shown.length){list.textContent=onlySaved?'لم تحفظ أي مقطع بعد.':'لا توجد مقاطع بعد.';return}
   for(const a of shown){
-    const c=document.createElement('article'),h=document.createElement('h2'),d=document.createElement('small'),isVideo=/\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(a.file||a.path),p=document.createElement(isVideo?'video':'audio'),r=document.createElement('div');
+    const c=document.createElement('article'),h=document.createElement('h2'),d=document.createElement('small'),isVideo=/\.(mp4|webm|mov|m4v|3gp|mkv)$/i.test(a.file||a.path),yt=a.path.startsWith('yt:')?a.path.slice(3):'',p=document.createElement(yt?'iframe':isVideo?'video':'audio'),r=document.createElement('div');
     h.textContent=a.title; d.textContent=new Date(a.created_at).toLocaleDateString('ar-EG');
-    p.controls=true;p.playsInline=true;p.preload=isVideo?'metadata':'none';p.src=src(a); r.className='row';
+    p.controls=true;p.playsInline=true;p.preload=isVideo?'metadata':'none';p.src=yt?'https://www.youtube.com/embed/'+yt:src(a);if(yt){p.allowFullscreen=true;p.loading='lazy';p.title=a.title} r.className='row';
     const likeText=()=>(liked.has(a.id)?'♥ ':'♡ ')+a.likes;
     r.append(
       btn(likeText(),async b=>{const d=liked.has(a.id)?-1:1;b.disabled=true;
@@ -79,14 +80,14 @@ function render(){
         b.textContent=likeText();b.className=d>0?'on':'';b.disabled=false},liked.has(a.id)),
       btn(saved.has(a.id)?'محفوظ':'حفظ',b=>{saved.has(a.id)?saved.delete(a.id):saved.add(a.id);keep('saved',saved);
         if(onlySaved)render();else{b.textContent=saved.has(a.id)?'محفوظ':'حفظ';b.classList.toggle('on')}},saved.has(a.id)),
-      btn('مشاركة',async b=>{const url=sb?src(a):location.href;
+      btn('مشاركة',async b=>{const url=yt?'https://youtu.be/'+yt:sb?src(a):location.href;
         try{if(navigator.share)await navigator.share({title:a.title,url});else{await navigator.clipboard.writeText(url);b.textContent='تم نسخ الرابط'}}catch{}}));
-    const dl=document.createElement('a');dl.className='btn';dl.textContent=isVideo?'تحميل الفيديو':'تحميل';dl.href=sb?src(a)+'?download':a.path;dl.download=a.title;r.append(dl);
+    const dl=document.createElement('a');dl.className='btn';dl.textContent=isVideo?'تحميل الفيديو':'تحميل';dl.href=sb?src(a)+'?download':a.path;dl.download=a.title;if(!yt)r.append(dl);
     if(isVideo)r.append(btn('تحميل صوت فقط',b=>saveAudio(a,b)));
     if(isAdmin)r.append(btn('حذف',async b=>{
       if(b.textContent==='حذف'){b.textContent='اضغط للتأكيد';return}
       if(sb){const{error}=await sb.from('audios').delete().eq('id',a.id);if(error){b.textContent=error.message;return}
-        await sb.storage.from('audio').remove([a.path])}
+        if(!yt)await sb.storage.from('audio').remove([a.path])}
       items=items.filter(x=>x!==a);render()}));
     c.append(h,d,p,r);list.append(c)
   }
@@ -97,11 +98,23 @@ $('shareSite').onclick=async()=>{const url=location.origin+location.pathname;
 $('q').oninput=render;
 for(const id of ['all','saved'])$(id).onclick=()=>{onlySaved=id==='saved';$('all').className=onlySaved?'':'on';$('saved').className=onlySaved?'on':'';render()};
 $('pub').onclick=async()=>{
-  const files=[...$('files').files]; if(!files.length){$('msg').textContent='اختر ملف صوت أو فيديو أولًا';return}
+  let files=[...$('files').files]; const link=$('yt').value.trim();
+  if(link){const m=link.match(/(?:youtu\.be\/|[?&]v=|shorts\/|live\/|embed\/)([\w-]{11})/);
+    if(!m){$('msg').textContent='رابط يوتيوب غير صحيح';return}
+    const{data,error}=await sb.from('audios').insert({title:$('title').value.trim()||'أحمد علي',path:'yt:'+m[1]}).select().single();
+    if(error){$('msg').textContent='تعذر النشر: '+error.message;return}
+    items.unshift(data);$('yt').value='';$('title').value='';$('msg').textContent='تم النشر';render();return}
+  if(!files.length){$('msg').textContent='اختر ملف صوت أو فيديو أولًا';return}
+  const MAX=45*1024*1024, one=files.length===1&&$('title').value.trim();
+  const jobs=[];
+  for(const f of files){const t=one||f.name.replace(/\.[^.]+$/,'');
+    if(f.size<=MAX){jobs.push([f,t]);continue}
+    if(!/\.mp3$/i.test(f.name)){$('msg').textContent='الملف كبير: الصوت لازم MP3، والفيديو استخدم رابط يوتيوب';return}
+    const n=Math.ceil(f.size/MAX),step=Math.ceil(f.size/n);
+    for(let k=n-1;k>=0;k--)jobs.push([new File([f.slice(k*step,(k+1)*step)],'part.mp3',{type:'audio/mpeg'}),`${t} (${k+1})`])}
   $('pub').disabled=true;
-  try{for(const[i,f]of files.entries()){
-    $('msg').textContent=`جارٍ رفع ${i+1} من ${files.length}`;
-    const title=(files.length===1&&$('title').value.trim())||f.name.replace(/\.[^.]+$/,'');
+  try{for(const[i,[f,title]]of jobs.entries()){
+    $('msg').textContent=`جارٍ رفع ${i+1} من ${jobs.length}`;
     if(sb){const path=crypto.randomUUID()+'.'+f.name.split('.').pop();
       let r=await sb.storage.from('audio').upload(path,f);if(r.error)throw r.error;
       r=await sb.from('audios').insert({title,path}).select().single();if(r.error)throw r.error;items.unshift(r.data)}
