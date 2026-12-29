@@ -1,0 +1,106 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>أحمد علي | صوتيات</title>
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#0d2b2e;--mute:#587174;--main:#0f5e63;--on:#fff;--hi:#e0a12b}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#081a1c;--card:#10282b;--ink:#e8f3f1;--mute:#94b0b1;--main:#4cc0b5;--on:#06201f;--hi:#f0b94a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 'IBM Plex Sans Arabic',sans-serif}
+main{max-width:680px;margin:auto;padding:20px}
+header{text-align:center;padding:28px 0}h1{font:600 clamp(44px,14vw,76px)/1.3 'Reem Kufi',sans-serif;margin:0;color:var(--main)}
+.wave{display:flex;gap:4px;justify-content:center;align-items:center;height:42px;margin:8px}
+.wave i{width:4px;border-radius:4px;background:var(--hi)}
+button,a.btn,input{font:inherit;border-radius:10px;padding:8px 14px;border:1px solid var(--main)}
+button,a.btn{background:transparent;color:var(--main);cursor:pointer;text-decoration:none;display:inline-block}
+.solid,a.solid,button.on{background:var(--main);color:var(--on)}
+input{width:100%;background:var(--card);color:var(--ink);margin-bottom:8px}
+nav{display:flex;gap:8px;margin:10px 0}
+article,section.box{background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+h2{font-size:18px;margin:0 0 4px}small{color:var(--mute)}audio{width:100%;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px}[hidden]{display:none!important}
+</style></head><body><main>
+<header><h1>أحمد علي</h1><div class="wave" id="wave" aria-hidden="true"></div>
+<p>مكتبة المقاطع الصوتية الرسمية</p><button class="solid" id="shareSite">مشاركة الموقع</button></header>
+<p id="demo" hidden><small>وضع التجربة: المقاطع تظهر على جهازك فقط وتختفي عند إغلاق الصفحة.</small></p>
+<section class="box" id="admin" hidden><h2>نشر مقاطع</h2>
+<input id="title" placeholder="العنوان (اختياري، لمقطع واحد)">
+<input id="files" type="file" accept="audio/*" multiple>
+<button class="solid" id="pub">نشر</button> <small id="msg" role="status"></small></section>
+<input id="q" type="search" placeholder="ابحث عن مقطع">
+<nav><button id="all" class="on">كل المقاطع</button><button id="saved">المحفوظات</button></nav>
+<div id="list"></div>
+<section class="box"><h2>تواصل معي</h2><p dir="ltr">01040725261</p><div class="row">
+<a class="btn solid" href="https://wa.me/201040725261" target="_blank" rel="noopener">واتساب</a>
+<a class="btn" href="tel:+201040725261">اتصال</a></div></section>
+<section class="box" id="loginBox" hidden><details><summary>دخول صاحب الموقع</summary>
+<input id="email" type="email" placeholder="الإيميل"><input id="pass" type="password" placeholder="كلمة السر">
+<button id="login">دخول</button></details></section>
+</main>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script type="module">
+// ضع هنا بيانات مشروعك من Supabase
+const URL_ = "https://mynaeujcteswmnogwbkj.supabase.co", KEY = "sb_publishable_vkuLnkrlppFua04fqxf3cg_45RnEXEJ";
+const $=id=>document.getElementById(id);
+const sb = URL_ && KEY ? supabase.createClient(URL_,KEY) : null;
+const load=k=>{try{return new Set(JSON.parse(localStorage.getItem(k))||[])}catch{return new Set()}};
+const keep=(k,s)=>{try{localStorage.setItem(k,JSON.stringify([...s]))}catch{}};
+const liked=load('liked'), saved=load('saved');
+let items=[], onlySaved=false, isAdmin=false;
+for(let i=0;i<36;i++){const b=document.createElement('i');b.style.height=(8+Math.abs(Math.sin(i*.7)*Math.cos(i*.23))*32)+'px';$('wave').append(b)}
+const src=a=>sb?sb.storage.from('audio').getPublicUrl(a.path).data.publicUrl:a.path;
+function btn(text,fn,on){const b=document.createElement('button');b.textContent=text;if(on)b.className='on';b.onclick=()=>fn(b);return b}
+function render(){
+  const q=$('q').value.trim(), list=$('list'); list.textContent='';
+  const shown=items.filter(a=>a.title.includes(q)&&(!onlySaved||saved.has(a.id)));
+  if(!shown.length){list.textContent=onlySaved?'لم تحفظ أي مقطع بعد.':'لا توجد مقاطع بعد.';return}
+  for(const a of shown){
+    const c=document.createElement('article'),h=document.createElement('h2'),d=document.createElement('small'),p=document.createElement('audio'),r=document.createElement('div');
+    h.textContent=a.title; d.textContent=new Date(a.created_at).toLocaleDateString('ar-EG');
+    p.controls=true;p.preload='none';p.src=src(a); r.className='row';
+    const likeText=()=>(liked.has(a.id)?'♥ ':'♡ ')+a.likes;
+    r.append(
+      btn(likeText(),async b=>{const d=liked.has(a.id)?-1:1;b.disabled=true;
+        if(sb){const{error}=await sb.rpc('like_audio',{a:a.id,d});if(error){b.disabled=false;return}}
+        d>0?liked.add(a.id):liked.delete(a.id);a.likes=Math.max(0,a.likes+d);keep('liked',liked);
+        b.textContent=likeText();b.className=d>0?'on':'';b.disabled=false},liked.has(a.id)),
+      btn(saved.has(a.id)?'محفوظ':'حفظ',b=>{saved.has(a.id)?saved.delete(a.id):saved.add(a.id);keep('saved',saved);
+        if(onlySaved)render();else{b.textContent=saved.has(a.id)?'محفوظ':'حفظ';b.classList.toggle('on')}},saved.has(a.id)),
+      btn('مشاركة',async b=>{const url=sb?src(a):location.href;
+        try{if(navigator.share)await navigator.share({title:a.title,url});else{await navigator.clipboard.writeText(url);b.textContent='تم نسخ الرابط'}}catch{}}));
+    const dl=document.createElement('a');dl.className='btn';dl.textContent='تحميل';dl.href=sb?src(a)+'?download':a.path;dl.download=a.title;r.append(dl);
+    if(isAdmin)r.append(btn('حذف',async b=>{
+      if(b.textContent==='حذف'){b.textContent='اضغط للتأكيد';return}
+      if(sb){const{error}=await sb.from('audios').delete().eq('id',a.id);if(error){b.textContent=error.message;return}
+        await sb.storage.from('audio').remove([a.path])}
+      items=items.filter(x=>x!==a);render()}));
+    c.append(h,d,p,r);list.append(c)
+  }
+}
+document.addEventListener('play',e=>document.querySelectorAll('audio').forEach(x=>x!==e.target&&x.pause()),true);
+$('shareSite').onclick=async()=>{const url=location.origin+location.pathname;
+  try{if(navigator.share)await navigator.share({title:'أحمد علي | صوتيات',url});else{await navigator.clipboard.writeText(url);$('shareSite').textContent='تم نسخ الرابط'}}catch{}};
+$('q').oninput=render;
+for(const id of ['all','saved'])$(id).onclick=()=>{onlySaved=id==='saved';$('all').className=onlySaved?'':'on';$('saved').className=onlySaved?'on':'';render()};
+$('pub').onclick=async()=>{
+  const files=[...$('files').files]; if(!files.length){$('msg').textContent='اختر ملفًا صوتيًا أولًا';return}
+  $('pub').disabled=true;
+  try{for(const[i,f]of files.entries()){
+    $('msg').textContent=`جارٍ رفع ${i+1} من ${files.length}`;
+    const title=(files.length===1&&$('title').value.trim())||f.name.replace(/\.[^.]+$/,'');
+    if(sb){const path=crypto.randomUUID()+'.'+f.name.split('.').pop();
+      let r=await sb.storage.from('audio').upload(path,f);if(r.error)throw r.error;
+      r=await sb.from('audios').insert({title,path}).select().single();if(r.error)throw r.error;items.unshift(r.data)}
+    else items.unshift({id:crypto.randomUUID(),title,path:URL.createObjectURL(f),likes:0,created_at:Date.now()});
+    render()}
+    $('msg').textContent='تم النشر';$('files').value='';$('title').value=''}
+  catch(e){$('msg').textContent='تعذر الرفع: '+e.message}
+  $('pub').disabled=false};
+function setAdmin(v){isAdmin=v;$('admin').hidden=!v;render()}
+$('login').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('email').value,password:$('pass').value});
+  if(error)alert('بيانات الدخول غير صحيحة');else{setAdmin(true);$('loginBox').hidden=true}};
+(async()=>{
+  if(!sb){$('demo').hidden=false;setAdmin(true);return}
+  const{data:{session}}=await sb.auth.getSession();$('loginBox').hidden=!!session;
+  const{data,error}=await sb.from('audios').select().order('created_at',{ascending:false});
+  items=data||[];setAdmin(!!session);if(error)$('list').textContent='تعذر تحميل المقاطع، حدّث الصفحة.';
+})();
+</script></body></html>
